@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>教育数据排名系统</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- SheetJS - Excel处理库 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Chart.js - 图表可视化图表库 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        secondary: '#3b82f6',
+                        accent: '#60a5fa',
+                        neutral: '#f1f5f9',
+                        'neutral-dark': '#94a3b8',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'card': '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                        'card-hover': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .transition-all-300 {
+                transition: all 300ms ease-in-out;
+            }
+            .scrollbar-thin {
+                scrollbar-width: thin;
+            }
+            .scrollbar-hide::-webkit-scrollbar {
+                display: none;
+            }
+        }
+        
+        /* 自定义样式 */
+        .file-drop-area {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        
+        .text-input-area {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+            min-height: 120px;
+        }
+        
+        .text-input-area:hover, .text-input-area:focus-within {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        
+        .file-drop-area:hover, .file-drop-area.active {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        
+        .table-container {
+            overflow-x: auto;
+        }
+        
+        .rank-badge {
+            @apply inline-flex items-center justify-center rounded-full font-bold;
+            width: 24px;
+            height: 24px;
+        }
+        
+        .rank-badge-1 {
+            @apply bg-yellow-400 text-black;
+        }
+        
+        .rank-badge-2 {
+            @apply bg-gray-300 text-black;
+        }
+        
+        .rank-badge-3 {
+            @apply bg-amber-700 text-white;
+        }
+        
+        .rank-badge-other {
+            @apply bg-blue-100 text-blue-800;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 顶部导航栏 -->
+    <header class="bg-primary text-white shadow-md">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-bar-chart text-2xl"></i>
+                <h1 class="text-xl font-bold">教育数据排名系统</h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button id="helpBtn" class="px-3 py-1 rounded bg-blue-700 hover:bg-blue-800 transition-all-300">
+                    <i class="fa fa-question-circle mr-1"></i> 帮助
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容区 -->
+    <main class="container mx-auto px-4 py-6">
+        <!-- 数据上传区域 -->
+        <section class="mb-8">
+            <h2 class="text-xl font-bold mb-4 text-gray-800 flex items-center">
+                <i class="fa fa-upload mr-2 text-primary"></i> 数据上传
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- 教师录题数据表上传 -->
+                <div class="bg-white rounded-lg shadow-card p-4 hover:shadow-card-hover transition-all-300">
+                    <h3 class="text-lg font-semibold mb-3 text-gray-700">教师录题数据表</h3>
+                    <div class="flex mb-3 gap-2">
+                        <button id="teacherQuestionFileTab" class="flex-1 py-2 px-3 bg-primary text-white rounded-md text-sm font-medium">
+                            <i class="fa fa-file-excel-o mr-1"></i> 文件上传
+                        </button>
+                        <button id="teacherQuestionTextTab" class="flex-1 py-2 px-3 bg-gray-200 text-gray-700 rounded-md text-sm font-medium">
+                            <i class="fa fa-paste mr-1"></i> 文本粘贴
+                        </button>
+                    </div>
+                    <div id="teacherQuestionFile" class="file-drop-area rounded-lg p-6 text-center cursor-pointer">
+                        <i class="fa fa-file-excel-o text-4xl text-gray-400 mb-2"></i>
+                        <p class="text-gray-500">点击或拖拽文件到此处上传</p>
+                        <p class="text-xs text-gray-400 mt-1">支持 .xlsx, .xls, .csv 格式</p>
+                        <input type="file" class="hidden" accept=".xlsx,.xls,.csv">
+                    </div>
+                    <div id="teacherQuestionText" class="hidden">
+                        <div class="text-input-area rounded-lg p-3 mb-2">
+                            <textarea id="teacherQuestionTextInput" class="w-full h-full min-h-[100px] p-2 border-none focus:ring-0 resize-none" placeholder="请粘贴数据，每行一条记录，字段之间用制表符或逗号分隔。第一行为列名。"></textarea>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="text-xs text-gray-400">
+                                <i class="fa fa-info-circle mr-1"></i> 支持制表符分隔或逗号分隔的文本
+                            </div>
+                            <button id="teacherQuestionParseBtn" class="px-3 py-1 bg-secondary text-white rounded-md text-sm">
+                                <i class="fa fa-check mr-1"></i> 解析数据
+                            </button>
+                        </div>
+                    </div>
+                    <div id="teacherQuestionFileInfo" class="mt-3 text-sm hidden">
+                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded">
+                            <i class="fa fa-check-circle mr-1"></i> <span id="teacherQuestionFileName">文件名</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 教师资源上传表 -->
+                <div class="bg-white rounded-lg shadow-card p-4 hover:shadow-card-hover transition-all-300">
+                    <h3 class="text-lg font-semibold mb-3 text-gray-700">教师资源上传表</h3>
+                    <div class="flex mb-3 gap-2">
+                        <button id="teacherResourceFileTab" class="flex-1 py-2 px-3 bg-primary text-white rounded-md text-sm font-medium">
+                            <i class="fa fa-file-excel-o mr-1"></i> 文件上传
+                        </button>
+                        <button id="teacherResourceTextTab" class="flex-1 py-2 px-3 bg-gray-200 text-gray-700 rounded-md text-sm font-medium">
+                            <i class="fa fa-paste mr-1"></i> 文本粘贴
+                        </button>
+                    </div>
+                    <div id="teacherResourceFile" class="file-drop-area rounded-lg p-6 text-center cursor-pointer">
+                        <i class="fa fa-file-excel-o text-4xl text-gray-400 mb-2"></i>
+                        <p class="text-gray-500">点击或拖拽文件到此处上传</p>
+                        <p class="text-xs text-gray-400 mt-1">支持 .xlsx, .xls, .csv 格式</p>
+                        <input type="file" class="hidden" accept=".xlsx,.xls,.csv">
+                    </div>
+                    <div id="teacherResourceText" class="hidden">
+                        <div class="text-input-area rounded-lg p-3 mb-2">
+                            <textarea id="teacherResourceTextInput" class="w-full h-full min-h-[100px] p-2 border-none focus:ring-0 resize-none" placeholder="请粘贴数据，每行一条记录，字段之间用制表符或逗号分隔。第一行为列名。"></textarea>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="text-xs text-gray-400">
+                                <i class="fa fa-info-circle mr-1"></i> 支持制表符分隔或逗号分隔的文本
+                            </div>
+                            <button id="teacherResourceParseBtn" class="px-3 py-1 bg-secondary text-white rounded-md text-sm">
+                                <i class="fa fa-check mr-1"></i> 解析数据
+                            </button>
+                        </div>
+                    </div>
+                    <div id="teacherResourceFileInfo" class="mt-3 text-sm hidden">
+                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded">
+                            <i class="fa fa-check-circle mr-1"></i> <span id="teacherResourceFileName">文件名</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 课堂互动情况表 -->
+                <div class="bg-white rounded-lg shadow-card p-4 hover:shadow-card-hover transition-all-300">
+                    <h3 class="text-lg font-semibold mb-3 text-gray-700">课堂互动互动情况表</h3>
+                    <div class="flex mb-3 gap-2">
+                        <button id="classroomInteractionFileTab" class="flex-1 py-2 px-3 bg-primary text-white rounded-md text-sm font-medium">
+                            <i class="fa fa-file-excel-o mr-1"></i> 文件上传
+                        </button>
+                        <button id="classroomInteractionTextTab" class="flex-1 py-2 px-3 bg-gray-200 text-gray-700 rounded-md text-sm font-medium">
+                            <i class="fa fa-paste mr-1"></i> 文本粘贴
+                        </button>
+                    </div>
+                    <div id="classroomInteractionFile" class="file-drop-area rounded-lg p-6 text-center cursor-pointer">
+                        <i class="fa fa-file-excel-o text-4xl text-gray-400 mb-2"></i>
+                        <p class="text-gray-500">点击或拖拽文件到此处上传</p>
+                        <p class="text-xs text-gray-400 mt-1">支持 .xlsx, .xls, .csv 格式</p>
+                        <input type="file" class="hidden" accept=".xlsx,.xls,.csv">
+                    </div>
+                    <div id="classroomInteractionText" class="hidden">
+                        <div class="text-input-area rounded-lg p-3 mb-2">
+                            <textarea id="classroomInteractionTextInput" class="w-full h-full min-h-[100px] p-2 border-none focus:ring-0 resize-none" placeholder="请粘贴数据，每行一条记录，字段之间用制表符或逗号分隔。第一行为列名。"></textarea>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="text-xs text-gray-400">
+                                <i class="fa fa-info-circle mr-1"></i> 支持制表符分隔或逗号分隔的文本
+                            </div>
+                            <button id="classroomInteractionParseBtn" class="px-3 py-1 bg-secondary text-white rounded-md text-sm">
+                                <i class="fa fa-check mr-1"></i> 解析数据
+                            </button>
+                        </div>
+                    </div>
+                    <div id="classroomInteractionFileInfo" class="mt-3 text-sm hidden">
+                        <span class="inline-block-block bg-green-100 text-green-800 px-2 py-1 rounded">
+                            <i class="fa fa-check-circle mr-1"></i> <span id="classroomInteractionFileName">文件名</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 课堂教学数据表 -->
+                <div class="bg-white rounded-lg shadow-card p-4 hover:shadow-card-hover transition-all-300">
+                    <h3 class="text-lg font-semibold mb-3 text-gray-700">课堂教学教学数据表</h3>
+                    <div class="flex mb-3 gap-2">
+                        <button id="teachingDataFileTab" class="flex-1 py-2 px-3 bg-primary text-white rounded-md text-sm font-medium">
+                            <i class="fa fa-file-excel-o mr-1"></i> 文件上传
+                        </button>
+                        <button id="teachingDataTextTab" class="flex-1 py-2 px-3 bg-gray-200 text-gray-700 rounded-md text-sm font-medium">
+                            <i class="fa fa-paste mr-1"></i> 文本粘贴
+                        </button>
+                    </div>
+                    <div id="teachingDataFile" class="file-drop-area rounded-lg p-6 text-center cursor-pointer">
+                        <i class="fa fa-file-excel-o text-4xl text-gray-400 mb-2"></i>
+                        <p class="text-gray-500">点击或拖拽文件到此处上传</p>
+                        <p class="text-xs text-gray-400 mt-1">支持 .xlsx, .xls, .csv 格式</p>
+                        <input type="file" class="hidden" accept=".xlsx,.xls,.csv">
+                    </div>
+                    <div id="teachingDataText" class="hidden">
+                        <div class="text-input-area rounded-lg p-3 mb-2">
+                            <textarea id="teachingDataTextInput" class="w-full h-full min-h-[100px] p-2 border-none focus:ring-0 resize-none" placeholder="请粘贴数据，每行一条记录，字段之间用制表符或逗号分隔。第一行为列名。"></textarea>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="text-xs text-gray-400">
+                                <i class="fa fa-info-circle mr-1"></i> 支持制表符分隔或逗号分隔的文本
+                            </div>
+                            <button id="teachingDataParseBtn" class="px-3 py-1 bg-secondary text-white rounded-md text-sm">
+                                <i class="fa fa-check mr-1"></i> 解析数据
+                            </button>
+                        </div>
+                    </div>
+                    <div id="teachingDataFileInfo" class="mt-3 text-sm hidden">
+                        <span class="inline-block-block bg-green-100 text-green-800 px-2 py-1 rounded">
+                            <i class="fa fa-check-circle mr-1"></i> <span id="teachingDataFileName">文件名</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 体育健康数据表 -->
+                <div class="bg-white rounded-lg shadow-card p-4 hover:shadow-card-hover transition-all-300 md:col-span-2">
+                    <h3 class="text-lg font-semibold mb-3 text-gray-700">体育健康数据表</h3>
+                    <div class="flex mb-3 gap-2">
+                        <button id="physicalHealthFileTab" class="flex-1 py-2 px-3 bg-primary text-white rounded-md text-sm font-medium">
+                            <i class="fa fa-file-excel-o mr-1"></i> 文件上传
+                        </button>
+                        <button id="physicalHealthTextTab" class="flex-1 py-2 px-3 bg-gray-200 text-gray-700 rounded-md text-sm font-medium">
+                            <i class="fa fa-paste mr-1"></i> 文本粘贴
+                        </button>
+                    </div>
+                    <div id="physicalHealthFile" class="file-drop-area rounded-lg p-6 text-center cursor-pointer">
+                        <i class="fa fa-file-excel-o text-4xl text-gray-400 mb-2"></i>
+                        <p class="text-gray-500">点击或拖拽文件到此处上传</p>
+                        <p class="text-xs text-gray-400 mt-1">支持 .xlsx, .xls, .csv 格式</p>
+                        <input type="file" class="hidden" accept=".xlsx,.xls,.csv">
+                    </div>
+                    <div id="physicalHealthText" class="hidden">
+                        <div class="text-input-area rounded-lg p-3 mb-2">
+                            <textarea id="physicalHealthTextInput" class="w-full h-full min-h-[100px] p-2 border-none focus:ring-0 resize-none" placeholder="请粘贴数据，每行一条记录，字段之间用制表符或逗号分隔。第一行为列名。"></textarea>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="text-xs text-gray-400">
+                                <i class="fa fa-info-circle mr-1"></i> 支持制表符分隔或逗号分隔的文本
+                            </div>
+                            <button id="physicalHealthParseBtn" class="px-3 py-1 bg-secondary text-white rounded-md text-sm">
+                                <i class="fa fa-check mr-1"></i> 解析数据
+                            </button>
+                        </div>
+                    </div>
+                    <div id="physicalHealthFileInfo" class="mt-3 text-sm hidden">
+                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded">
+                            <i class="fa fa-check-circle mr-1"></i> <span id="physicalHealthFileName">文件名</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 操作按钮区 -->
+        <section class="mb-8 flex flex-col sm:flex-row gap-4">
+            <button id="generateRankingBtn" class="px-6 py-3 bg-primary hover:bg-blue-800 text-white rounded-lg shadow-md hover:shadow-lg transition-all-300 flex items-center justify-center">
+                <i class="fa fa-calculator mr-2"></i> 生成排名
+            </button>
+            <button id="exportExcelBtn" class="px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg shadow-md hover:shadow-lg transition-all-300 flex items-center justify-center" disabled>
+                <i class="fa fa-download mr-2"></i> 导出Excel
+            </button>
+            <div id="processingStatus" class="hidden flex items-center text-blue-600">
+                <i class="fa fa-spinner fa-spin mr-2"></i>
+                <span>正在处理数据，请稍候...</span>
+            </div>
+        </section>
+
+        <!-- 排名结果预览区域 -->
+        <section class="mb-8">
+            <h2 class="text-xl font-bold mb-4 text-gray-800 flex items-center">
+                <i class="fa fa-table mr-2 text-primary"></i> 排名结果预览
+            </h2>
+            
+            <!-- 排名表选择器 -->
+            <div class="bg-white rounded-lg shadow-card p-4 mb-6">
+                <div class="flex flex-wrap gap-2">
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-primary text-white" data-tab="teacher-recording">
+                        教师录题排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="teacher-resource">
+                        教师资源上传排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="interaction-classroom">
+                        课堂互动次数排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="interaction-quiz">
+                        随堂测次数排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="interaction-paper">
+                        纸笔互动次数排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="interaction-correction">
+                        批阅份数排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="teaching-higher">
+                        高阶思维问题排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="teaching-lesson">
+                        上传教案数排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="teaching-quality">
+                        教学素养能力排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="teaching-classroom">
+                        课堂教学能力排名
+                    </button>
+                    <button class="ranking-tab px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="physical-total">
+                        体育健康总分排名
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 排名表内容 -->
+            <div class="bg-white rounded-lg shadow-card overflow-hidden mb-6">
+                <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+                    <h3 id="currentRankingTitle" class="text-lg font-semibold text-gray-800">教师录题排名表</h3>
+                    <div class="text-sm text-gray-500">
+                        <span id="rankingCount">0</span> 条记录
+                    </div>
+                </div>
+                
+                <div class="table-container">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50 sticky top-0">
+                            <tr id="rankingTableHeader">
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">排名</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">学校</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">学科</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">题目数量</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">录题老师</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rankingTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- 排名数据将通过JavaScript动态填充 -->
+                            <tr>
+                                <td colspan="5" class="px-6 py-4 text-center text-gray-500">
+                                    <i class="fa fa-info-circle mr-1"></i> 请上传数据并生成排名
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- 可视化图表区域 -->
+            <div class="bg-white rounded-lg shadow-card overflow-hidden">
+                <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+                    <h3 id="currentChartTitle" class="text-lg font-semibold text-gray-800">数据可视化图表</h3>
+                    <div class="flex gap-2">
+                        <button id="chartTypeBar" class="px-3 py-1 bg-primary text-white rounded-md text-sm">
+                            <i class="fa fa-bar-chart mr-1"></i> 柱状图
+                        </button>
+                        <button id="chartTypePie" class="px-3 py-1 bg-gray-200 text-gray-700 rounded-md text-sm">
+                            <i class="fa fa-pie-chart mr-1"></i> 饼图
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="p-4">
+                    <div class="h-80">
+                        <canvas id="rankingChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 帮助模态框 -->
+    <div id="helpModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-gray-800">使用帮助</h3>
+                    <button id="closeHelpBtn" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div class="prose">
+                    <h4>系统介绍</h4>
+                    <p>本系统用于处理教育数据并生成多种排名表，支持将结果导出为Excel文件。</p>
+                    
+                    <h4>数据要求</h4>
+                    <p>系统需要以下5个数据表：</p>
+                    <ol>
+                        <li>教师录题数据表</li>
+                        <li>教师资源上传表</li>
+                        <li>课堂互动互动情况表</li>
+                        <li>课堂教学数据表</li>
+                        <li>体育健康数据表</li>
+                    </ol>
+                    <p>每个表格应包含指定的列名和数据格式。</p>
+                    
+                    <h4>使用步骤</h4>
+                    <ol>
+                        <li>点击或拖拽文件到对应的数据表上传区域</li>
+                        <li>确认所有数据上传完成后，点击"生成排名"按钮</li>
+                        <li>系统将计算并生成11个排名表</li>
+                        <li>使用排名表选择器切换查看不同的排名结果</li>
+                        <li>点击"导出Excel"按钮将所有排名表导出为一个Excel文件</li>
+                    </ol>
+                    
+                    <h4>注意事项</h4>
+                    <ul>
+                        <li>请确保上传的文件格式正确（.xlsx, .xls, .csv）</li>
+                        <li>文件中的列名必须与系统要求的一致</li>
+                        <li>数据处理可能需要一些时间，请耐心等待</li>
+                        <li>导出的Excel文件包含4个子工作表，分别对应不同类型的排名表</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // 全局变量存储上传的数据
+        const uploadedData = {
+            teacherQuestion: null,
+            teacherResource: null,
+            classroomInteraction: null,
+            teachingData: null,
+            physicalHealth: null
+        };
+        
+        // 全局变量存储计算后的排名数据
+        let rankingData = {
+            teacherRecording: [],
+            teacherResource: [],
+            interactionClassroom: [],
+            interactionQuiz: [],
+            interactionPaper: [],
+            interactionCorrection: [],
+            teachingHigher: [],
+            teachingLesson: [],
+            teachingQuality: [],
+            teachingClassroom: [],
+            physicalTotal: []
+        };
+        
+        // 文件上传区域配置
+        const fileUploadAreas = [
+            { id: 'teacherQuestionFile', dataKey: 'teacherQuestion', fileNameId: 'teacherQuestionFileName', fileInfoId: 'teacherQuestionFileInfo' },
+            { id: 'teacherResourceFile', dataKey: 'teacherResource', fileNameId: 'teacherResourceFileName', fileInfoId: 'teacherResourceFileInfo' },
+            { id: 'classroomInteractionFile', dataKey: 'classroomInteraction', fileNameId: 'classroomInteractionFileName', fileInfoId: 'classroomInteractionFileInfo' },
+            { id: 'teachingDataFile', dataKey: 'teachingData', fileNameId: 'teachingDataFileName', fileInfoId: 'teachingDataFileInfo' },
+            { id: 'physicalHealthFile', dataKey: 'physicalHealth', fileNameId: 'physicalHealthFileName', fileInfoId: 'physicalHealthFileInfo' }
+        ];
+        
+        // 文本输入区域配置
+        const textInputAreas = [
+            { 
+                dataKey: 'teacherQuestion', 
+                fileTabId: 'teacherQuestionFileTab', 
+                textTabId: 'teacherQuestionTextTab', 
+                fileAreaId: 'teacherQuestionFile', 
+                textAreaId: 'teacherQuestionText', 
+                textInputId: 'teacherQuestionTextInput', 
+                parseBtnId: 'teacherQuestionParseBtn',
+                fileInfoId: 'teacherQuestionFileInfo',
+                fileNameId: 'teacherQuestionFileName'
+            },
+            { 
+                dataKey: 'teacherResource', 
+                fileTabId: 'teacherResourceFileTab', 
+                textTabId: 'teacherResourceTextTab', 
+                fileAreaId: 'teacherResourceFile', 
+                textAreaId: 'teacherResourceText', 
+                textInputId: 'teacherResourceTextInput', 
+                parseBtnId: 'teacherResourceParseBtn',
+                fileInfoId: 'teacherResourceFileInfo',
+                fileNameId: 'teacherResourceFileName'
+            },
+            { 
+                dataKey: 'classroomInteraction', 
+                fileTabId: 'classroomInteractionFileTab', 
+                textTabId: 'classroomInteractionTextTab', 
+                fileAreaId: 'classroomInteractionFile', 
+                textAreaId: 'classroomInteractionText', 
+                textInputId: 'classroomInteractionTextInput', 
+                parseBtnId: 'classroomInteractionParseBtn',
+                fileInfoId: 'classroomInteractionFileInfo',
+                fileNameId: 'classroomInteractionFileName'
+            },
+            { 
+                dataKey: 'teachingData', 
+                fileTabId: 'teachingDataFileTab', 
+                textTabId: 'teachingDataTextTab', 
+                fileAreaId: 'teachingDataFile', 
+                textAreaId: 'teachingDataText', 
+                textInputId: 'teachingDataTextInput', 
+                parseBtnId: 'teachingDataParseBtn',
+                fileInfoId: 'teachingDataFileInfo',
+                fileNameId: 'teachingDataFileName'
+            },
+            { 
+                dataKey: 'physicalHealth', 
+                fileTabId: 'physicalHealthFileTab', 
+                textTabId: 'physicalHealthTextTab', 
+                fileAreaId: 'physicalHealthFile', 
+                textAreaId: 'physicalHealthText', 
+                textInputId: 'physicalHealthTextInput', 
+                parseBtnId: 'physicalHealthParseBtn',
+                fileInfoId: 'physicalHealthFileInfo',
+                fileNameId: 'physicalHealthFileName'
+            }
+        ];
+        
+        // 初始化文件上传区域
+        document.addEventListener('DOMContentLoaded', () => {
+            // 配置文件上传区域
+            fileUploadAreas.forEach(area => {
+                const dropArea = document.getElementById(area.id);
+                const fileInput = dropArea.querySelector('input[type="file"]');
+                
+                // 点击上传区域触发文件选择
+                dropArea.addEventListener('click', () => {
+                    fileInput.click();
+                });
+                
+                // 拖拽文件到上传区域
+                dropArea.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    dropArea.classList.add('active');
+                });
+                
+                dropArea.addEventListener('dragleave', () => {
+                    dropArea.classList.remove('active');
+                });
+                
+                dropArea.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dropArea.classList.remove('active');
+                    
+                    if (e.dataTransfer.files.length) {
+                        handleFileUpload(e.dataTransfer.files[0], area.dataKey, area.fileNameId, area.fileInfoId);
+                    }
+                });
+                
+                // 文件选择变化
+                fileInput.addEventListener('change', () => {
+                    if (fileInput.files.length) {
+                        handleFileUpload(fileInput.files[0], area.dataKey, area.fileNameId, area.fileInfoId);
+                    }
+                });
+            });
+            
+            // 配置文本输入区域
+            textInputAreas.forEach(area => {
+                const fileTab = document.getElementById(area.fileTabId);
+                const textTab = document.getElementById(area.textTabId);
+                const fileArea = document.getElementById(area.fileAreaId);
+                const textArea = document.getElementById(area.textAreaId);
+                const textInput = document.getElementById(area.textInputId);
+                const parseBtn = document.getElementById(area.parseBtnId);
+                
+                // 文件标签点击事件
+                fileTab.addEventListener('click', () => {
+                    fileTab.classList.remove('bg-gray-200', 'text-gray-700');
+                    fileTab.classList.add('bg-primary', 'text-white');
+                    textTab.classList.remove('bg-primary', 'text-white');
+                    textTab.classList.add('bg-gray-200', 'text-gray-700');
+                    
+                    fileArea.classList.remove('hidden');
+                    textArea.classList.add('hidden');
+                });
+                
+                // 文本标签点击事件
+                textTab.addEventListener('click', () => {
+                    textTab.classList.remove('bg-gray-200', 'text-gray-700');
+                    textTab.classList.add('bg-primary', 'text-white');
+                    fileTab.classList.remove('bg-primary', 'text-white');
+                    fileTab.classList.add('bg-gray-200', 'text-gray-700');
+                    
+                    textArea.classList.remove('hidden');
+                    fileArea.classList.add('hidden');
+                });
+                
+                // 解析按钮点击事件
+                parseBtn.addEventListener('click', () => {
+                    const text = textInput.value.trim();
+                    if (!text) {
+                        showNotification('请输入或粘贴数据', 'error');
+                        return;
+                    }
+                    
+                    try {
+                        const jsonData = parseTextData(text);
+                        uploadedData[area.dataKey] = jsonData;
+                        
+                        // 显示成功消息
+                        document.getElementById(area.fileInfoId).classList.remove('hidden');
+                        document.getElementById(area.fileNameId).textContent = '文本数据 (' + jsonData.length + ' 条记录)';
+                        
+                        showNotification('文本数据解析成功', 'success');
+                    } catch (error) {
+                        console.error('文本解析错误:', error);
+                        showNotification('文本数据解析失败，请检查数据格式', 'error');
+                    }
+                });
+            });
+            
+            // 生成排名按钮点击事件
+            document.getElementById('generateRankingBtn').addEventListener('click', generateRankings);
+            
+            // 导出Excel按钮点击事件
+            document.getElementById('exportExcelBtn').addEventListener('click', exportToExcel);
+            
+            // 排名表选择器点击事件
+            document.querySelectorAll('.ranking-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // 更新标签样式
+                    document.querySelectorAll('.ranking-tab').forEach(t => {
+                        t.classList.remove('bg-primary', 'text-white');
+                        t.classList.add('bg-gray-200', 'text-gray-700');
+                    });
+                    tab.classList.remove('bg-gray-200', 'text-gray-700');
+                    tab.classList.add('bg-primary', 'text-white');
+                    
+                    // 显示对应排名表
+                    const tabId = tab.getAttribute('data-tab');
+                    displayRankingTable(tabId);
+                });
+            });
+            
+            // 图表类型切换按钮点击事件
+            document.getElementById('chartTypeBar').addEventListener('click', () => {
+                document.getElementById('chartTypeBar').classList.remove('bg-gray-200', 'text-gray-700');
+                document.getElementById('chartTypeBar').classList.add('bg-primary', 'text-white');
+                document.getElementById('chartTypePie').classList.remove('bg-primary', 'text-white');
+                document.getElementById('chartTypePie').classList.add('bg-gray-200', 'text-gray-700');
+                
+                currentChartType = 'bar';
+                
+                // 获取当前选中的排名表标签
+                const activeTab = document.querySelector('.ranking-tab.bg-primary');
+                if (activeTab) {
+                    const tabId = activeTab.getAttribute('data-tab');
+                    updateChartForTab(tabId, currentChartType);
+                }
+            });
+            
+            document.getElementById('chartTypePie').addEventListener('click', () => {
+                document.getElementById('chartTypePie').classList.remove('bg-gray-200', 'text-gray-700');
+                document.getElementById('chartTypePie').classList.add('bg-primary', 'text-white');
+                document.getElementById('chartTypeBar').classList.remove('bg-primary', 'text-white');
+                document.getElementById('chartTypeBar').classList.add('bg-gray-200', 'text-gray-700');
+                
+                currentChartType = 'pie';
+                
+                // 获取当前选中的排名表标签
+                const activeTab = document.querySelector('.ranking-tab.bg-primary');
+                if (activeTab) {
+                    const tabId = activeTab.getAttribute('data-tab');
+                    updateChartForTab(tabId, currentChartType);
+                }
+            });
+            
+            // 帮助按钮点击事件
+            document.getElementById('helpBtn').addEventListener('click', () => {
+                document.getElementById('helpModal').classList.remove('hidden');
+            });
+            
+            // 关闭帮助模态框
+            document.getElementById('closeHelpBtn').addEventListener('click', () => {
+                document.getElementById('helpModal').classList.add('hidden');
+            });
+            
+            // 点击模态框背景关闭
+            document.getElementById('helpModal').addEventListener('click', (e) => {
+                if (e.target === document.getElementById('helpModal')) {
+                    document.getElementById('helpModal').classList.add('hidden');
+                }
+            });
+        });
+        
+        // 处理文件上传
+        function handleFileUpload(file, dataKey, fileNameId, fileInfoId) {
+            // 显示文件名
+            document.getElementById(fileNameId).textContent = file.name;
+            document.getElementById(fileInfoId).classList.remove('hidden');
+            
+            // 解析Excel/CSV文件
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // 获取第一个工作表
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    
+                    // 转换为JSON
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet);
+                    
+                    // 存储数据
+                    uploadedData[dataKey] = jsonData;
+                    
+                    // 显示成功消息
+                    showNotification(`文件 "${file.name}" 上传成功`, 'success');
+                } catch (error) {
+                    console.error('文件解析错误:', error);
+                    showNotification(`文件 "${file.name}" 解析失败，请检查文件格式`, 'error');
+                }
+            };
+            
+            reader.onerror = function() {
+                showNotification(`文件 "${file.name}" 读取失败`, 'error');
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+        
+        // 解析文本数据
+        function parseTextData(text) {
+            // 按行分割
+            const lines = text.split('\n');
+            
+            // 移除空行
+            const nonEmptyLines = lines.filter(line => line.trim() !== '');
+            
+            if (nonEmptyLines.length === 0) {
+                throw new Error('没有数据');
+            }
+            
+            // 检测分隔符
+            const firstLine = nonEmptyLines[0];
+            let delimiter = '\t'; // 默认制表符分隔
+            
+            // 如果第一行包含逗号且不包含制表符，则使用逗号作为分隔符
+            if (firstLine.includes(',') && !firstLine.includes('\t')) {
+                delimiter = ',';
+            }
+            
+            // 获取列名
+            const headers = firstLine.split(delimiter).map(header => header.trim());
+            
+            // 解析数据行
+            const data = [];
+            for (let i = 1; i < nonEmptyLines.length; i++) {
+                const line = nonEmptyLines[i];
+                const values = line.split(delimiter).map(value => {
+                    // 尝试转换为数字
+                    const numValue = parseFloat(value);
+                    return isNaN(numValue) ? value.trim() : numValue;
+                });
+                
+                // 创建对象
+                const obj = {};
+                headers.forEach((header, index) => {
+                    obj[header] = values[index];
+                });
+                
+                data.push(obj);
+            }
+            
+            return data;
+        }
+        
+        // 生成所有排名
+        function generateRankings() {
+            // 检查是否所有数据都已上传
+            if (!uploadedData.teacherQuestion || !uploadedData.teacherResource || 
+                !uploadedData.classroomInteraction || !uploadedData.teachingData || 
+                !uploadedData.physicalHealth) {
+                showNotification('请先上传所有数据表', 'error');
+                return;
+            }
+            
+            // 显示处理状态
+            document.getElementById('processingStatus').classList.remove('hidden');
+            document.getElementById('generateRankingBtn').disabled = true;
+            
+            // 使用setTimeout模拟异步处理
+            setTimeout(() => {
+                try {
+                    // 1. 教师录题排名
+                    rankingData.teacherRecording = rankTeacherQuestionData(uploadedData.teacherQuestion);
+                    
+                    // 2. 教师资源上传排名
+                    rankingData.teacherResource = rankTeacherResourceData(uploadedData.teacherResource);
+                    
+                    // 3. 课堂互动情况排名（处理重复教师数据合并）
+                    const mergedInteractionData = mergeTeacherInteractionData(uploadedData.classroomInteraction);
+                    rankingData.interactionClassroom = rankInteractionByField(mergedInteractionData, '课堂互动次数', '教师姓名');
+                    rankingData.interactionQuiz = rankInteractionByField(mergedInteractionData, '随堂测次数', '教师姓名');
+                    rankingData.interactionPaper = rankInteractionByField(mergedInteractionData, '纸笔互动次数', '教师姓名');
+                    rankingData.interactionCorrection = rankInteractionByField(mergedInteractionData, '批阅份数', '教师姓名');
+                    
+                    // 4. 课堂教学数据排名（处理重复教师数据去重）
+                    rankingData.teachingHigher = rankTeachingDataByField(uploadedData.teachingData, '高阶思维问题平均次数', '教师');
+                    rankingData.teachingLesson = rankTeachingDataByField(uploadedData.teachingData, '上传教案数', '教师');
+                    rankingData.teachingQuality = rankTeachingDataByField(uploadedData.teachingData, '教师教学素养能力得分', '教师');
+                    rankingData.teachingClassroom = rankTeachingDataByField(uploadedData.teachingData, '教师课堂教学能力得分', '教师');
+                    
+                    // 5. 体育健康数据排名
+                    rankingData.physicalTotal = rankPhysicalHealthData(uploadedData.physicalHealth);
+                    
+                    // 显示成功消息
+                    showNotification('所有排名表生成成功', 'success');
+                    
+                    // 启用导出按钮
+                    document.getElementById('exportExcelBtn').disabled = false;
+                    
+                    // 默认显示第一个排名表
+                    displayRankingTable('teacher-recording');
+                } catch (error) {
+                    console.error('排名计算错误:', error);
+                    showNotification('排名表生成失败，请检查数据格式', 'error');
+                } finally {
+                    // 隐藏处理状态
+                    document.getElementById('processingStatus').classList.add('hidden');
+                    document.getElementById('generateRankingBtn').disabled = false;
+                }
+            }, 1000);
+        }
+        
+        // 教师录题数据排名
+        function rankTeacherQuestionData(data) {
+            // 按题目数量降序排序
+            const sortedData = [...data].sort((a, b) => b['题目数量'] - a['题目数量']);
+            
+            // 添加排名
+            return sortedData.map((item, index) => ({
+                ...item,
+                '排名': index + 1
+            }));
+        }
+        
+        // 教师资源上传数据排名
+        function rankTeacherResourceData(data) {
+            // 按题目数量降序排序
+            const sortedData = [...data].sort((a, b) => b['题目数量'] - a['题目数量']);
+            
+            // 添加排名
+            return sortedData.map((item, index) => ({
+                ...item,
+                '排名': index + 1
+            }));
+        }
+        
+        // 合并重复教师的互动数据
+        function mergeTeacherInteractionData(data) {
+            const mergedData = {};
+            
+            data.forEach(item => {
+                const teacherName = item['教师姓名'];
+                
+                if (!mergedData[teacherName]) {
+                    mergedData[teacherName] = { ...item };
+                } else {
+                    // 数值型字段相加
+                    mergedData[teacherName]['课堂互动次数'] = (mergedData[teacherName]['课堂互动次数'] || 0) + (item['课堂互动次数'] || 0);
+                    mergedData[teacherName]['随堂测次数'] = (mergedData[teacherName]['随堂测次数'] || 0) + (item['随堂测次数'] || 0);
+                    mergedData[teacherName]['纸笔互动次数'] = (mergedData[teacherName]['纸笔互动次数'] || 0) + (item['纸笔互动次数'] || 0);
+                    mergedData[teacherName]['批阅份数'] = (mergedData[teacherName]['批阅份数'] || 0) + (item['批阅份数'] || 0);
+                }
+            });
+            
+            return Object.values(mergedData);
+        }
+        
+        // 按指定字段对互动数据进行排名
+        function rankInteractionByField(data, field, nameField) {
+            // 按指定字段降序排序
+            const sortedData = [...data].sort((a, b) => (b[field] || 0) - (a[field] || 0));
+            
+            // 添加排名
+            return sortedData.map((item, index) => ({
+                ...item,
+                '排名': index + 1
+            }));
+        }
+        
+        // 按指定字段对教学数据进行排名（去重）
+        function rankTeachingDataByField(data, field, nameField) {
+            const uniqueData = {};
+            
+            // 先按排序字段降降序排列
+            const sortedData = [...data].sort((a, b) => (b[field] || 0) - (a[field] || 0));
+            
+            sortedData.forEach(item => {
+                const teacherName = item[nameField];
+                
+                if (!uniqueData[teacherName]) {
+                    uniqueData[teacherName] = { ...item };
+                }
+                // 已存在则保留排名高的（已排序，所以第一个出现的是最高的）
+            });
+            
+            // 添加排名并添加排名
+            const result = Object.values(uniqueData).sort((a, b) => (b[field] || 0) - (a[field] || 0));
+            return result.map((item, index) => ({
+                ...item,
+                '排名': index + 1
+            }));
+        }
+        
+        // 体育健康数据排名
+        function rankPhysicalHealthData(data) {
+            // 计算总分
+            const dataWithTotal = data.map(item => {
+                const totalScore = 
+                    (item['身高体重'] || 0) + 
+                    (item['跑步'] || 0) + 
+                    (item['引体向上'] || 0) + 
+                    (item['跳绳'] || 0) + 
+                    (item['坐位体前屈'] || 0) + 
+                    (item['仰卧起坐'] || 0) + 
+                    (item['立定跳远'] || 0) + 
+                    (item['肺活量'] || 0);
+                
+                return { ...item, '总分': totalScore };
+            });
+            
+            // 按总分降序排序
+            const sortedData = [...dataWithTotal].sort((a, b) => b['总分'] - a['总分']);
+            
+            // 添加排名
+            return sortedData.map((item, index) => ({
+                ...item,
+                '排名': index + 1
+            }));
+        }
+        
+        // 全局变量存储当前图表
+        let currentChart = null;
+        let currentChartType = 'bar';
+        
+        // 显示排名表
+        function displayRankingTable(tabId) {
+            let data, headers, title;
+            
+            switch (tabId) {
+                case 'teacher-recording':
+                    data = rankingData.teacherRecording;
+                    headers = ['排名', '学校', '学科', '题目数量', '录题老师'];
+                    title = '教师录题排名表';
+                    break;
+                case 'teacher-resource':
+                    data = rankingData.teacherResource;
+                    headers = ['排名', '学校', '学科', '题目数量', '基座教师名'];
+                    title = '教师资源上传排名表';
+                    break;
+                case 'interaction-classroom':
+                    data = rankingData.interactionClassroom;
+                    headers = ['排名', '教师姓名', '任教学科', '任教班级', '课堂互动次数'];
+                    title = '课堂互动次数排名表';
+                    break;
+                case 'interaction-quiz':
+                    data = rankingData.interactionQuiz;
+                    headers = ['排名', '教师姓名', '任教学科', '任教班级', '随堂测次数'];
+                    title = '随堂测次数排名表';
+                    break;
+                case 'interaction-paper':
+                    data = rankingData.interactionPaper;
+                    headers = ['排名', '教师姓名', '任教学科', '任教班级', '纸笔互动次数'];
+                    title = '纸笔互动次数排名表';
+                    break;
+                case 'interaction-correction':
+                    data = rankingData.interactionCorrection;
+                    headers = ['排名', '教师姓名', '任教学科', '任教班级', '批阅份数'];
+                    title = '批阅份数排名表';
+                    break;
+                case 'teaching-higher':
+                    data = rankingData.teachingHigher;
+                    headers = ['排名', '教师', 'AI课堂数', '高阶思维问题平均次数', '上传教案数', '教师教学素养能力得分', '教师课堂教学能力得分'];
+                    title = '高阶思维问题平均次数排名表';
+                    break;
+                case 'teaching-lesson':
+                    data = rankingData.teachingLesson;
+                    headers = ['排名', '教师', 'AI课堂数', '高阶思维问题平均次数', '上传教案数', '教师教学素养能力得分', '教师课堂教学能力得分'];
+                    title = '上传教案数排名表';
+                    break;
+                case 'teaching-quality':
+                    data = rankingData.teachingQuality;
+                    headers = ['排名', '教师', 'AI课堂数', '高阶思维问题平均次数', '上传教案数', '教师教学素养能力得分', '教师课堂教学能力得分'];
+                    title = '教师教学素养能力得分排名表';
+                    break;
+                case 'teaching-classroom':
+                    data = rankingData.teachingClassroom;
+                    headers = ['排名', '教师', 'AI课堂数', '高阶阶思维问题平均次数', '上传教案数', '教师教学素养能力得分', '教师课堂教学能力得分'];
+                    title = '教师课堂教学能力得分排名表';
+                    break;
+                case 'physical-total':
+                    data = rankingData.physicalTotal;
+                    headers = ['排名', '班级', '身高体重', '跑步', '引体向上', '跳绳', '坐位体前屈', '仰卧起坐', '立定跳远', '肺活量', '总分', '年级人数'];
+                    title = '体育育健康健康总分排名表';
+                    break;
+                default:
+                    return;
+            }
+            
+            // 更新标题
+            document.getElementById('currentRankingTitle').textContent = title;
+            
+            // 更新记录数
+            document.getElementById('rankingCount').textContent = data.length;
+            
+            // 更新表头
+            const headerRow = document.getElementById('rankingTableHeader');
+            headerRow.innerHTML = '';
+            headers.forEach(header => {
+                const th = document.createElement('th');
+                th.scope = 'col';
+                th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider';
+                th.textContent = header;
+                headerRow.appendChild(th);
+            });
+            
+            // 更新表格内容
+            const tableBody = document.getElementById('rankingTableBody');
+            tableBody.innerHTML = '';
+            
+            if (data.length === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = headers.length;
+                td.className = 'px-6 py-4 text-center text-gray-500';
+                td.innerHTML = '<i class="fa fa-info-circle mr-1"></i> 暂无数据';
+                tr.appendChild(td);
+                tableBody.appendChild(tr);
+                
+                // 清空图表
+                updateChart([], [], title, currentChartType);
+                return;
+            }
+            
+            // 添加表格内容
+            const maxVisibleRows = 15;
+            const isCollapsed = data.length > maxVisibleRows;
+            
+            // 显示前15行或所有行
+            const rowsToDisplay = isCollapsed ? data.slice(0, maxVisibleRows) : data;
+            
+            rowsToDisplay.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = index % 2 === 0 ? 'bg-white' : 'bg-gray-50';
+                
+                headers.forEach(header => {
+                    const td = document.createElement('td');
+                    td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                    
+                    if (header === '排名') {
+                        const rank = item[header];
+                        let badgeClass = 'rank-badge-other';
+                        if (rank === 1) badgeClass = 'rank-badge-1';
+                        else if (rank === 2) badgeClass = 'rank-badge-2';
+                        else if (rank === 3) badgeClass = 'rank-badge-3';
+                        
+                        td.innerHTML = `<span class="rank-badge ${badgeClass}">${rank}</span>`;
+                    } else {
+                        td.textContent = item[header] !== undefined ? item[header] : '';
+                    }
+                    
+                    tr.appendChild(td);
+                });
+                
+                tableBody.appendChild(tr);
+            });
+            
+            // 如果数据超过15条，添加"查看更多"按钮
+            if (isCollapsed) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = headers.length;
+                td.className = 'px-6 py-4 text-center';
+                
+                const button = document.createElement('button');
+                button.className = 'text-primary hover:text-blue-700 font-medium flex items-center justify-center mx-auto';
+                button.innerHTML = '<i class="fa fa-chevron-down mr-1"></i> 查看更多 (' + (data.length - maxVisibleRows) + ' 条)';
+                
+                button.addEventListener('click', function() {
+                    if (this.getAttribute('data-expanded') === 'true') {
+                        // 折叠
+                        this.setAttribute('data-expanded', 'false');
+                        this.innerHTML = '<i class="fa fa-chevron-down mr-1"></i> 查看更多 (' + (data.length - maxVisibleRows) + ' 条)';
+                        
+                        // 移除多余的行
+                        const rows = tableBody.querySelectorAll('tr');
+                        for (let i = maxVisibleRows; i < rows.length - 1; i++) {
+                            tableBody.removeChild(rows[i]);
+                        }
+                    } else {
+                        // 展开
+                        this.setAttribute('data-expanded', 'true');
+                        this.innerHTML = '<i class="fa fa-chevron-up mr-1"></i> 收起';
+                        
+                        // 添加剩余的行
+                        const remainingRows = data.slice(maxVisibleRows);
+                        remainingRows.forEach((item, index) => {
+                            const tr = document.createElement('tr');
+                            tr.className = (maxVisibleRows + index) % 2 === 0 ? 'bg-white' : 'bg-gray-50';
+                            
+                            headers.forEach(header => {
+                                const td = document.createElement('td');
+                                td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                                
+                                if (header === '排名') {
+                                    const rank = item[header];
+                                    let badgeClass = 'rank-badge-other';
+                                    if (rank === 1) badgeClass = 'rank-badge-1';
+                                    else if (rank === 2) badgeClass = 'rank-badge-2';
+                                    else if (rank === 3) badgeClass = 'rank-badge-3';
+                                    
+                                    td.innerHTML = `<span class="rank-badge ${badgeClass}">${rank}</span>`;
+                                } else {
+                                    td.textContent = item[header] !== undefined ? item[header] : '';
+                                }
+                                
+                                tr.appendChild(td);
+                            });
+                            
+                            // 插入到按钮行之前
+                            tableBody.insertBefore(tr, button.parentElement.parentElement);
+                        });
+                    }
+                });
+                
+                td.appendChild(button);
+                tr.appendChild(td);
+                tableBody.appendChild(tr);
+            }
+            
+            // 更新图表
+            updateChartForTab(tabId, currentChartType);
+        }
+        
+        // 根据标签更新图表
+        function updateChartForTab(tabId, chartType) {
+            let labels = [];
+            let values = [];
+            let chartTitle = '';
+            let valueField = '';
+            
+            switch (tabId) {
+                case 'teacher-recording':
+                    // 取前10名
+                    const top10Recording = rankingData.teacherRecording.slice(0, 10);
+                    labels = top10Recording.map(item => item['录题老师']);
+                    values = top10Recording.map(item => item['题目数量']);
+                    chartTitle = '教师录题排名前10名';
+                    valueField = '题目数量';
+                    break;
+                case 'teacher-resource':
+                    // 取前10名
+                    const top10Resource = rankingData.teacherResource.slice(0, 10);
+                    labels = top10Resource.map(item => item['基座教师名']);
+                    values = top10Resource.map(item => item['题目数量']);
+                    chartTitle = '教师资源上传排名前10名';
+                    valueField = '题目数量';
+                    break;
+                case 'interaction-classroom':
+                    // 取前10名
+                    const top10InteractionClassroom = rankingData.interactionClassroom.slice(0, 10);
+                    labels = top10InteractionClassroom.map(item => item['教师姓名']);
+                    values = top10InteractionClassroom.map(item => item['课堂互动次数']);
+                    chartTitle = '课堂互动次数排名前10名';
+                    valueField = '课堂互动次数';
+                    break;
+                case 'interaction-quiz':
+                    // 取前10名
+                    const top10InteractionQuiz = rankingData.interactionQuiz.slice(0, 10);
+                    labels = top10InteractionQuiz.map(item => item['教师姓名']);
+                    values = top10InteractionQuiz.map(item => item['随堂测次数']);
+                    chartTitle = '随堂测次数排名前10名';
+                    valueField = '随堂测次数';
+                    break;
+                case 'interaction-paper':
+                    // 取前10名
+                    const top10InteractionPaper = rankingData.interactionPaper.slice(0, 10);
+                    labels = top10InteractionPaper.map(item => item['教师姓名']);
+                    values = top10InteractionPaper.map(item => item['纸笔互动次数']);
+                    chartTitle = '纸笔互动次数排名前10名';
+                    valueField = '纸笔互动次数';
+                    break;
+                case 'interaction-correction':
+                    // 取前10名
+                    const top10InteractionCorrection = rankingData.interactionCorrection.slice(0, 10);
+                    labels = top10InteractionCorrection.map(item => item['教师姓名']);
+                    values = top10InteractionCorrection.map(item => item['批阅份数']);
+                    chartTitle = '批阅份数排名前10名';
+                    valueField = '批阅份数';
+                    break;
+                case 'teaching-higher':
+                    // 取前10名
+                    const top10TeachingHigher = rankingData.teachingHigher.slice(0, 10);
+                    labels = top10TeachingHigher.map(item => item['教师']);
+                    values = top10TeachingHigher.map(item => item['高阶思维问题平均次数']);
+                    chartTitle = '高阶思维问题平均次数排名前10名';
+                    valueField = '高阶思维问题平均次数';
+                    break;
+                case 'teaching-lesson':
+                    // 取前10名
+                    const top10TeachingLesson = rankingData.teachingLesson.slice(0, 10);
+                    labels = top10TeachingLesson.map(item => item['教师']);
+                    values = top10TeachingLesson.map(item => item['上传教案数']);
+                    chartTitle = '上传教案数排名前10名';
+                    valueField = '上传教案数';
+                    break;
+                case 'teaching-quality':
+                    // 取前10名
+                    const top10TeachingQuality = rankingData.teachingQuality.slice(0, 10);
+                    labels = top10TeachingQuality.map(item => item['教师']);
+                    values = top10TeachingQuality.map(item => item['教师教学素养能力得分']);
+                    chartTitle = '教师教学素养能力得分排名前10名';
+                    valueField = '教师教学素养能力得分';
+                    break;
+                case 'teaching-classroom':
+                    // 取前10名
+                    const top10TeachingClassroom = rankingData.teachingClassroom.slice(0, 10);
+                    labels = top10TeachingClassroom.map(item => item['教师']);
+                    values = top10TeachingClassroom.map(item => item['教师课堂教学能力得分']);
+                    chartTitle = '教师课堂教学能力得分排名前10名';
+                    valueField = '教师课堂教学能力得分';
+                    break;
+                case 'physical-total':
+                    // 取前10名
+                    const top10PhysicalTotal = rankingData.physicalTotal.slice(0, 10);
+                    labels = top10PhysicalTotal.map(item => item['班级']);
+                    values = top10PhysicalTotal.map(item => item['总分']);
+                    chartTitle = '体育健康总分排名前10名';
+                    valueField = '总分';
+                    break;
+                default:
+                    return;
+            }
+            
+            // 更新图表标题
+            document.getElementById('currentChartTitle').textContent = chartTitle;
+            
+            // 更新图表
+            updateChart(labels, values, chartTitle, chartType, valueField);
+        }
+        
+        // 更新图表
+        function updateChart(labels, values, title, chartType, valueField = '数值') {
+            // 销毁现有图表
+            if (currentChart) {
+                currentChart.destroy();
+            }
+            
+            // 获取画布上下文
+            const ctx = document.getElementById('rankingChart').getContext('2d');
+            
+            // 创建图表
+            currentChart = new Chart(ctx, {
+                type: chartType,
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: valueField,
+                        data: values,
+                        backgroundColor: chartType === 'pie' ? [
+                            'rgba(255, 99, 132, 0.7)',
+                            'rgba(54, 162, 235, 0.7)',
+                            'rgba(255, 206, 86, 0.7)',
+                            'rgba(75, 192, 192, 0.7)',
+                            'rgba(153, 102, 255, 0.7)',
+                            'rgba(255, 159, 64, 0.7)',
+                            'rgba(255, 99, 132, 0.5)',
+                            'rgba(54, 162, 235, 0.5)',
+                            'rgba(255, 206, 86, 0.5)',
+                            'rgba(75, 192, 192, 0.5)'
+                        ] : 'rgba(54, 162, 235, 0.7)',
+                        borderColor: chartType === 'pie' ? [
+                            'rgba(255, 99, 132, 1)',
+                            'rgba(54, 162, 235, 1)',
+                            'rgba(255, 206, 86, 1)',
+                            'rgba(75, 192, 192, 1)',
+                            'rgba(153, 102, 255, 1)',
+                            'rgba(255, 159, 64, 1)',
+                            'rgba(255, 99, 132, 0.8)',
+                            'rgba(54, 162, 235, 0.8)',
+                            'rgba(255, 206, 86, 0.8)',
+                            'rgba(75, 192, 192, 0.8)'
+                        ] : 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: title,
+                            font: {
+                                size: 16
+                            }
+                        },
+                        legend: {
+                            position: chartType === 'pie' ? 'right' : 'bottom'
+                        }
+                    },
+                    scales: chartType === 'pie' ? {} : {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: valueField
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '排名'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 导出为Excel
+        function exportToExcel() {
+            if (!rankingData.teacherRecording.length || !rankingData.teacherResource.length ||
+                !rankingData.interactionClassroom.length || !rankingData.teachingHigher.length ||
+                !rankingData.physicalTotal.length) {
+                showNotification('请生成排名表，请先点击"生成排名"按钮', 'error');
+                return;
+            }
+            
+            try {
+                // 创建工作簿
+                const workbook = XLSX.utils.book_new();
+                
+                // 1. 教师录题与资源上传排名表（子工作表1）
+                const teacherSheetData = [
+                    ...rankingData.teacherRecording.map(item => ({
+                        '排名': item['排名'],
+                        '学校': item['学校'],
+                        '学科': item['学科'],
+                        '题目数量': item['题目数量'],
+                        '教师姓名': item['录题老师'],
+                        '排名类型': '录题排名'
+                    })),
+                    ...rankingData.teacherResource.map(item => ({
+                        '排名': item['排名'],
+                        '学校': item['学校'],
+                        '学科': item['学科'],
+                        '题目数量': item['题目数量'],
+                        '教师姓名': item['基座教师名'],
+                        '排名类型': '资源上传排名'
+                    }))
+                ];
+                const teacherSheet = XLSX.utils.json_to_sheet(teacherSheetData);
+                XLSX.utils.book_append_sheet(workbook, teacherSheet, '教师录题与资源上传');
+                
+                // 2. 课堂互动情况排名表（子工作表2）
+                const interactionSheetData = [
+                    ...rankingData.interactionClassroom.map(item => ({
+                        '排名': item['排名'],
+                        '教师姓名': item['教师姓名'],
+                        '任教学科': item['任教学科'],
+                        '任教班级': item['任教班级'],
+                        '数值': item['课堂互动次数'],
+                        '排名类型': '课堂互动次数'
+                    })),
+                    ...rankingData.interactionQuiz.map(item => ({
+                        '排名': item['排名'],
+                        '教师姓名': item['教师姓名'],
+                        '任教学科': item['任教学科'],
+                        '任教班级': item['任教班级'],
+                        '数值': item['随堂测次数'],
+                        '排名类型': '随堂测次数'
+                    })),
+                    ...rankingData.interactionPaper.map(item => ({
+                        '排名': item['排名'],
+                        '教师姓名': item['教师姓名'],
+                        '任教学科': item['任教学科'],
+                        '任教班级': item['任教班级'],
+                        '数值': item['纸笔互动次数'],
+                        '排名类型': '纸笔互动次数'
+                    })),
+                    ...rankingData.interactionCorrection.map(item => ({
+                        '排名': item['排名'],
+                        '教师姓名': item['教师姓名'],
+                        '任教学科': item['任教学科'],
+                        '任教班级': item['任教班级'],
+                        '数值': item['批阅份数'],
+                        '排名类型': '批阅份数'
+                    }))
+                ];
+                const interactionSheet = XLSX.utils.json_to_sheet(interactionSheetData);
+                XLSX.utils.book_append_sheet(workbook, interactionSheet, '课堂互动情况');
+                
+                // 3. 课堂教学数据排名表（子工作表3）
+                const teachingSheetData = [
+                    ...rankingData.teachingHigher.map(item => ({
+                        '排名': item['排名'],
+                        '教师': item['教师'],
+                        'AI课堂数': item['AI课堂数'],
+                        '数值': item['高阶思维问题平均次数'],
+                        '排名类型': '高阶思维问题平均次数'
+                    })),
+                    ...rankingData.teachingLesson.map(item => ({
+                        '排名': item['排名'],
+                        '教师': item['教师'],
+                        'AI课堂数': item['AI课堂数'],
+                        '数值': item['上传教案数'],
+                        '排名类型': '上传教案数'
+                    })),
+                    ...rankingData.teachingQuality.map(item => ({
+                        '排名': item['排名'],
+                        '教师': item['教师'],
+                        'AI课堂数': item['AI课堂数'],
+                        '数值': item['教师教学素养能力得分'],
+                        '排名类型': '教师教学素养能力得分'
+                    })),
+                    ...rankingData.teachingClassroom.map(item => ({
+                        '排名': item['排名'],
+                        '教师': item['教师'],
+                        'AI课堂数': item['AI课堂数'],
+                        '数值': item['教师课堂教学能力得分'],
+                        '排名类型': '教师课堂教学能力得分'
+                    }))
+                ];
+                const teachingSheet = XLSX.utils.json_to_sheet(teachingSheetData);
+                XLSX.utils.book_append_sheet(workbook, teachingSheet, '课堂教学数据');
+                
+                // 4. 体育健康数据排名表（子工作表4）
+                const physicalSheetData = rankingData.physicalTotal.map(item => ({
+                    '排名': item['排名'],
+                    '班级': item['班级'],
+                    '身高体重': item['身高体重'],
+                    '跑步': item['跑步'],
+                    '引体向上': item['引体向上'],
+                    '跳绳': item['跳绳'],
+                    '坐位体前屈': item['坐位体前屈'],
+                    '仰卧起坐': item['仰卧起坐'],
+                    '立定跳远': item['立定跳远'],
+                    '肺活量': item['肺活量'],
+                    '总分': item['总分'],
+                    '年级人数': item['年级人数']
+                }));
+                const physicalSheet = XLSX.utils.json_to_sheet(physicalSheetData);
+                XLSX.utils.book_append_sheet(workbook, physicalSheet, '体育健康数据');
+                
+                // 导出Excel文件
+                XLSX.writeFile(workbook, '教育数据排名表.xlsx');
+                
+                showNotification('Excel文件导出成功', 'success');
+            } catch (error) {
+                console.error('Excel导出错误:', error);
+                showNotification('Excel文件导出失败', 'error');
+            }
+        }
+        
+        // 显示通知
+        function showNotification(message, type = 'info') {
+            // 创建通知元素
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg z-50 transition-all duration-300 transform translate-x-full opacity-0`;
+            
+            // 设置通知类型样式
+            if (type === 'success') {
+                notification.classList.add('bg-green-500', 'text-white');
+                notification.innerHTML = `<i class="fa fa-check-circle mr-2"></i>${message}`;
+            } else if (type === 'error') {
+                notification.classList.add('bg-red-500', 'text-white');
+                notification.innerHTML = `<i class="fa fa-exclamation-circle mr-2"></i>${message}`;
+            } else {
+                notification.classList.add('bg-blue-500', 'text-white');
+                notification.innerHTML = `<i class="fa fa-info-circle mr-2"></i>${message}`;
+            }
+            
+            // 添加到页面
+            document.body.appendChild(notification);
+            
+            // 显示通知
+            setTimeout(() => {
+                notification.classList.remove('translate-x-full', 'opacity-0');
+            }, 10);
+            
+            // 自动关闭通知
+            setTimeout(() => {
+                notification.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
